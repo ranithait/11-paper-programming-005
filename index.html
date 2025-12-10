@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="si">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>තොරතුරු පද්ධති සංවර්ධනය — අන්තර් ක්‍රියාකාරී ප්‍රශ්නාවලිය (සිංහල-English mixed)</title>
+<style>
+@font-face{font-family:MalithiWeb; src: local('Malithi Web'), local('MalithiWeb');}
+:root{--accent:#6c5ce7; --accent2:#00b894; --good:#2ecc71; --bad:#e17055;}
+body{font-family:MalithiWeb, "Noto Sans Sinhala", Arial, sans-serif; background:linear-gradient(180deg,#fffaf3,#f7fbff); margin:0; padding:20px; color:#222;}
+header{display:flex;align-items:center;gap:12px;}
+h1{color:var(--accent);margin:0;font-size:20px;}
+.small{font-size:13px;color:#444;}
+.container{display:grid;grid-template-columns:320px 1fr;gap:18px;margin-top:14px;}
+.card{background:#fff;border-radius:12px;padding:14px;box-shadow:0 6px 18px rgba(30,30,60,0.06);border:1px solid #f0f0f2;}
+input[type=text]{padding:10px;border-radius:10px;border:1px solid #ddd;width:100%;box-sizing:border-box;}
+button{background:var(--accent);color:#fff;border:0;padding:8px 12px;border-radius:10px;cursor:pointer;font-weight:700;}
+button.secondary{background:#fff;color:var(--accent);border:2px solid var(--accent)}
+.question-title{font-weight:800;font-size:18px;margin-bottom:8px}
+.progress{height:10px;background:#eee;border-radius:10px;overflow:hidden;margin:8px 0}
+.progress i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));width:0%}
+.choices{display:flex;flex-direction:column;gap:8px}
+.choice{background:#fafafa;padding:10px;border-radius:10px;border:1px solid #eee;cursor:pointer}
+.choice.correct{border-color:var(--good);background:rgba(46,204,113,0.06)}
+.choice.incorrect{border-color:var(--bad);background:rgba(225,112,85,0.06)}
+.feedback{margin-top:8px;font-weight:700}
+.match-grid{display:flex;gap:12px}
+.match-list,.match-targets{flex:1;background:#fafafa;padding:10px;border-radius:10px;min-height:120px}
+.match-item{padding:8px;background:#fff;border-radius:8px;margin:6px 0;border:1px solid #eee;cursor:pointer}
+.dnd-slot{padding:8px;border:2px dashed #ddd;border-radius:8px;min-height:36px;margin:6px 0;background:#fff}
+.order-list{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}
+.order-item{padding:10px;border-radius:10px;background:#fff;border:1px solid #eee;cursor:grab}
+.footer{margin-top:18px;font-size:13px;color:#555}
+@media (max-width:900px){ .container{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<header>
+  <svg width="44" height="44" viewBox="0 0 100 100"><rect rx="18" width="100" height="100" fill="#6c5ce7"/><text x="50" y="57" font-size="50" fill="#fff" text-anchor="middle" font-family="Arial">IS</text></svg>
+  <div>
+    <h1>තොරතුරු පද්ධති සංවර්ධනය —</h1>
+    <div class="small">Development of Information Systems (SDLC) — ප්‍රශ්න 45 ක්. Sinhala interface + English terms.</div>
+  </div>
+  <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+    <input id="studentName" type="text" placeholder="නම ඇතුළත් කරන්න — Enter name" />
+    <button id="startBtn">ආරම්භ කරන්න / Start</button>
+    <button id="restartBtn" class="secondary" style="display:none"> නැවත ආරම්භ කරන්න / Restart</button>
+  </div>
+</header>
+<div class="container">
+  <aside>
+    <div class="card">
+      <h3 style="margin-top:0">ගුරු භවතුන් සඳහා උපදෙස් (Teacher instructions)</h3>
+      <ol class="small">
+        <li>නම (Name) ඇතුළත් කර <strong>අරඹන්න / Start</strong> ඔබන්න.</li>
+        <li>ප්‍රශ්න එකින් එක පෙන්වනු ලැබේ; පිළිතුරු දුන් පසු නිවැරදි/වැරදි පෙන්වනු ලැබේ.</li>
+        <li>අවසාන ලකුණු (Final marks) පිටුවේ පෙන්වනු ලැබේ. Save / Print පහසුකම ඇත.</li>
+        <li>ප්‍රශ්නයකට ලකුණු 1ක් හිමිවේ; Multi-select සඳහා fractional scoring ඇත.</li>
+      </ol>
+    </div>
+    <div style="height:12px"></div>
+    <div class="card">
+      <div class="small">ප්‍රශ්නය <span id="qIndex">0</span> / 45</div>
+      <div class="progress"><i id="progBar"></i></div>
+      <div class="small" style="margin-top:8px">නම: <strong id="displayName">—</strong></div>
+      <div style="height:6px"></div>
+      <div class="small">වර්තමාන ලකුණු: <strong id="scoreNow">0</strong></div>
+    </div>
+  </aside>
+  <main>
+    <div class="card">
+      <div id="quizArea">
+        <div class="question-title" id="qTitle">ආයුබෝවන් — ආරම්භ කරන්න</div>
+        <div id="qText" class="small">මෙය සිංහල ප්‍රශ්න සහ සිංහල-English feedback සමග ප්‍රශ්න 45කින් සමන්විතය.</div>
+        <div id="interactive" style="margin-top:12px"></div>
+        <div class="feedback" id="feedback"></div>
+        <div style="display:flex;justify-content:space-between;margin-top:12px">
+          <div><button id="prevBtn" class="secondary" style="display:none">◀ පෙර / Prev</button></div>
+          <div style="display:flex;gap:8px">
+            <button id="saveBtn" class="secondary" style="display:none">ප්‍රතිඵල සුරකින්න / Save Results</button>
+            <button id="printBtn" class="secondary" style="display:none">මුද්‍රණය / Print</button>
+            <button id="nextBtn" style="display:none">ඊළඟ ▶ / Next</button>
+          </div>
+        </div>
+      </div>
+      <div id="finalArea" style="display:none;margin-top:14px"></div>
+    </div>
+  </main>
+</div>
+<div class="footer">© Development of Information Systems — Interactive activity</div>
+
+<script>
+const questions = [
+  {type:"mcq", prompt:"1. SDLC යන වචනයේ සම්පූර්ණ යෙදුම කුමක්ද? (What is the full form of SDLC?)", options:["System Design Life Cycle","System Development Life Cycle","Software Design Lifecycle","Software Deployment Life Cycle"], answer:1},
+  {type:"mcq", prompt:"2. දියඇළි ආකෘතියේ මුලදී සිදු විය යුතු අදියරක් වන්නේ? (Which phase comes first in Waterfall?)", options:["Testing (පරීක්ෂණ)","Implementation (ක්‍රියාත්මක කිරීම)","Identification of requirements (අවශ්‍යතා හඳුනා ගැනීම)","Maintenance (සංරක්ෂණය)"], answer:2},
+  {type:"tf", prompt:"3. සත්‍ය/අසත්‍ය: Prototyping ආකෘතිය පරිශීලකයින්ට පද්ධතිය මුලික ස්වරූපය දැකීමට උපකාරී වේ(True/False: Prototyping helps users visualize system early).", answer:true},
+  {type:"fill", prompt:"4. දෝෂ ඉවත් කිරීම (bugs ඉවත් කිරීම) යනු ________ (Fill: debugging).", answer:"debugging"},
+  {type:"mcq", prompt:"5. අවදානම් විශ්ලේෂණය (risk analysis) සහ බහුවිද්‍ය චක්‍ර (multiple cycles) පදනම් කරගත් ආකෘතිය කුමක්ද? (Which model emphasizes risk analysis?)", options:["Waterfall","Spiral","Prototype","Iterative"], answer:1},
+  {type:"mcq", prompt:"6. පද්ධති අවශ්‍යතා අධ්‍යයනය කරන සහ නියම කරන පුද්ගලයා කවුද? (Who studies and defines requirements?)", options:["Database Admin (DBA)","System Analyst (පද්ධති විශ්ලේෂක)","Programmer","End User"], answer:1},
+  {type:"mcq", prompt:"7. 'පිහිටුවීම'යන්නෙන් අදහස් කරන්නේ කුමක්ද? (What does Deployment mean?)", options:["කේතනය කිරීම","පරික්ෂා කිරීම","පද්ධතිය පිහිටුවීම","දෝෂ හඳුනාගැනීම හා ඉවත් කිරීම"], answer:2},
+  {type:"tf", prompt:"8. සත්‍ය/අසත්‍ය:පද්ධතිය පිහිටුවීම සිදු කෙරුණු පසු නඩත්තුව අවශ්‍ය නොවේ. (True/False)", answer:false},
+  {type:"fill", prompt:"9. අවශ්‍යතා තහවුරු කිරීමට  ආදර්ශයක් ගොඩනැගීම යනු ________ (Fill).", answer:"prototyping"},
+  {type:"mcq", prompt:"10. පහත ඇති ඒවායින් SDLC අදියරක් නොවන්නේ කුමන කොටසක්ද? (Which is NOT an SDLC phase?)", options:["අවශ්‍යතා හඳුනාගැනීම","විශ්ලේෂණය හා නිර්මාණය","ආහාර පිසීම","පරික්ෂා කිරීම"], answer:2},
+
+  {type:"mselect", prompt:"11. පද්ධති විශ්ලේෂණයේ සාමාන්‍ය ක්‍රියාකාරකම් පහත ඒවායින් තෝරන්න (Select all that apply):", options:["Observation (නිරීක්ෂණය)","Interview users (පරිශීලකයින් හමුවීම)","Collect documents (ලේඛන සහ වෙනත් දේ එකතුකර ගැනීම)","Write final code (අවසාන කේතය ලිවීම)"], answer:[0,1,2]},
+  {type:"match", prompt:"12. පහත පද හා නිර්වචන සම්බන්ධ කරන්න: (A) Prototyping (B) Debugging (C) Deployment (D) Maintenance", left:["Prototyping","Debugging","Deployment","Maintenance"], right:["පද්ධතිය පිහිටුවීම (Make system live)","දෝෂ හඳුනා ගෙන නිදොස් කිරීම (Fix errors)","වැඩ කරන ආදර්ශයක් සැකසීම (Small working model)","දිගු කාලීන නඩත්තු (Ongoing updates)"], matchAnswer:[2,1,0,3]},
+  {type:"order", prompt:"13. Waterfall ආකෘතියේ අදියර නිවැරදි අනුපිළිවෙලට සකස් කරන්න:", items:["Implementation (ක්‍රියාත්මක කිරීම)","Testing (පරීක්ෂාව)","Requirements (අවශ්‍යතා)","Design (සැලසුම)"], orderAnswer:[2,3,0,1]},
+  {type:"mcq", prompt:"14. සමාන්තර පිහිටුවීම(Parallel) deployment යනු කුමක්ද? (Which deployment runs old and new together?)", options:["Direct","Parallel","Pilot","Phased"], answer:1},
+  {type:"fill", prompt:"15. කේතය ලියන පුද්ගලයා හඳුන්වනු ලබන්නේ: ________ (Fill).", answer:"programmer"},
+  {type:"mcq", prompt:"16. ස්ථාවර අවශ්‍යතා සහිත සුලු ව්‍යාපෘතියකට සුදුසු ආකෘතිය කුමක්ද? (Best for small projects?)", options:["Spiral","Waterfall","Iterative","Prototype"], answer:1},
+  {type:"tf", prompt:"17. සත්‍ය/අසත්‍ය: පුනර්කරණ ආකෘතිය තුළ ක්‍රියාත්මක කිරීම නැවත නැවත සිදු වේ. (True/False)", answer:true},
+  {type:"mcq", prompt:"18. අන්තර්ජාල තොරතුරු කළමනාකරණය සඳහා භාවිතා වන පද්ධතිය කුමක්ද? (System for managing web content?)", options:["CMS","DBMS","IDE","FTP"], answer:0},
+  {type:"fill", prompt:"19. 'සැලසුම' යනු අප විසින් සකස් කරන ආකෘතිය වේ: ________ (Fill: design).", answer:"design"},
+  {type:"mcq", prompt:"20. කොටස් එකට එක්කර පරීක්ෂා කරන පරීක්ෂාව කුමක්ද? (Which checks components together?)", options:["ඒකක පරික්ෂාව","ඒකාබද්ධ පරික්ෂාව","තත්ත්ව පරික්ෂාව","භාවිතාව පරික්ෂාව"], answer:1},
+
+  {type:"rearrange", prompt:"21. SDLC මුල් අනුක්‍රමය සකස් කරන්න (Rearrange):", items:["Design (සැලසුම)","Requirements (අවශ්‍යතා)","Deployment (පිහිටුවීම)","Testing (පරීක්ෂාව)"], orderAnswer:[1,0,3,2]},
+  {type:"mcq", prompt:"22. මූලාකෘති නිර්මාණය කිරීමේ ප්‍රධාන අරමුණ කුමක්ද? (Main purpose of prototype?)", options:["අවසාන නිමැවුම","පරිශීලක ප්‍රතිචාර එකතු කිරීම","සේවාදායකය පිහිටුවීම","උපස්ථ කිරීම"], answer:1},
+  {type:"dragdrop", prompt:"23. පහත වචන වර්ගය අනුව වර්ගීකරණය කරන්න: Process හෝ Data (e.g., Invoice->Data).", categories:["Process (ක්‍රියාව)","Data (දත්ත)"], ddItems:[{text:"Invoice",cat:1},{text:"CalculateTotal",cat:0},{text:"StudentRecord",cat:1},{text:"ValidateInput",cat:0}]},
+  {type:"mcq", prompt:"24. අවශ්‍යතා හඳුනාගැනීමට භාවිතා කරන ක්‍රියාවලිය කුමක්ද? (Used to collect requirements?)", options:["Interview","Unit test","Compile","Format drive"], answer:0},
+  {type:"fill", prompt:"25. ඇල්ගොරිතමයක පියවරක් පෙන්වන රූප සටහන හඳුන්වන්නේ ________ chart (Flowchart).", answer:"flowchart"},
+  {type:"mcq", prompt:"26. පුනර්කරණ වෘද්ධි ආකෘතියෙහි හි ප්‍රධාන වාසිය කුමක්ද? (Advantage)", options:["පරිශීලක ප්‍රතිචාර නැත","පසු පරික්ෂා කිරීම් සහිතය","ක්‍රියාකාරී කොටස් මුලින් ක්‍රියාත්මක කල හැක","වෙනස්කම් කළ නොහැක"], answer:2},
+  {type:"tf", prompt:"27. සත්‍ය/අසත්‍ය: Acceptance testing පරිශීලකයින් විසින් කරනු ලැබේ. (True/False)", answer:true},
+  {type:"mcq", prompt:"28. නව පද්ධතියට කුඩා පිරිසක් පරීක්ෂා කරන deployment වර්ගය කුමක්ද? (Pilot deployment?)", options:["Direct","Pilot","Parallel","Phased"], answer:1},
+  {type:"fill", prompt:"29. Requirements සඳහා සාමාන්‍ය තැටි කෙටි නාමය (short form) ලියන්න: _______", answer:"reqs"},
+  {type:"mcq", prompt:"30. Network manager වන්නේ කවුද? (Who maintains servers and networks?)", options:["Network Administrator","Graphic Designer","Teacher","Tester"], answer:0},
+
+  {type:"match", prompt:"31. රැකියාවන් හා වගකීම් සම්බන්ධ කරන්න: (A) Tester (B) DBA (C) Analyst (D) Developer", left:["Tester","DBA","Analyst","Developer"], right:["Test and report bugs","Design/manage databases","Study requirements","Write code"], matchAnswer:[0,1,2,3]},
+  {type:"mselect", prompt:"32. පහත ආකෘති මෙන් iterative ආකෘති නම් කරන්න (Choose all):", options:["Agile","Waterfall","Spiral","Prototype"], answer:[0,2,3]},
+  {type:"mcq", prompt:"33. Debugging සඳහා ප්‍රධාන කාර්යය කුමක්ද? (Main task of debugging?)", options:["Finding and fixing errors","Deleting the program","Adding new bugs","Designing UI"], answer:0},
+  {type:"fill", prompt:"34. දත්ත ගබඩාව තුළ වාර්තා ගබඩා කරන්නේ සාමාන්‍යයෙන් ________ (Fill).", answer:"database"},
+  {type:"tf", prompt:"35. සත්‍ය/අසත්‍ය: Direct deployment හෙවත් එකවර මාරු කිරීම වේ. (True/False)", answer:true},
+  {type:"mcq", prompt:"36. Use-case ලේඛනයක් මොන වර්ගයේ ලේඛනයක්ද? (Which document lists use-cases?)", options:["Requirements specification","User manual","Source code","Invoice"], answer:0},
+  {type:"mcq", prompt:"37. Maintenance වල ප්‍රධාන වාසිය කුමක්ද? (Benefit of maintenance?)", options:["System deterioration","Feature removal","Fix defects & adapt to changes","Slower backup"], answer:2},
+  {type:"mselect", prompt:"38. පද්ධති outputs ලෙස කුමක්ද? (Select outputs)", options:["Reports","Processed information","Raw input forms","System bugs"], answer:[0,1]},
+  {type:"fill", prompt:"39. මෘදුකාංග සවි කිරීම සිදු කරන අදියර කියවෙන්නේ ________ (Fill: deployment).", answer:"deployment"},
+  {type:"mcq", prompt:"40. සංවර්ධනයේ දී වෙනස්කම් සඳහා වඩාත් සුදුසු ආකෘතිය කුමක්ද? (Most flexible model?)", options:["Waterfall","Spiral","Rigid","None"], answer:1},
+
+  {type:"mcq", prompt:"41. Prototype භාවිතයේ අවාසි කුමක්ද? (Which is NOT a benefit?)", options:["Early feedback","User confusion if unclear","Helps refine requirements","May reduce cost"], answer:1},
+  {type:"dragdrop", prompt:"42. Testing වර්ග (Unit/Integration/Acceptance) සඳහා 'Test modules' -> Unit, 'Test combined parts' -> Integration, 'User tests' -> Acceptance ලෙස වෙන් කරන්න.", categories:["Unit","Integration","Acceptance"], ddItems:[{text:"Test modules",cat:0},{text:"Test combined parts",cat:1},{text:"User tests",cat:2}]},
+  {type:"fill", prompt:"43. අනෙකුත් මෘදුකාංග පරීක්ෂා කිරීමට භාවිත වන කුඩා වැඩසටහනක් කියවෙන්නේ ________ (two words).", answer:"test suite"},
+  {type:"mselect", prompt:"44. Waterfall පිළිබඳ නිවැරදි ප්‍රකාශ තෝරන්න (Choose all):", options:["Linear sequence (රේඛීය)","Good for unclear requirements","Easy to manage phases","Hard to go back once progressed"], answer:[0,2,3]},
+  {type:"rearrange", prompt:"45. Iterative සංවර්ධනයේ අදියර අනුක්‍රමය සකස් කරන්න (Arrange):", items:["Design (සැලසුම)","Build (ගොඩනගම)","Plan (සූදානම)","Review (සමාලෝචනය)"], orderAnswer:[2,0,1,3]}
+];
+
+// State
+let state = { name:"", index:0, score:0, answers:[] };
+const total = questions.length;
+
+// Elements
+const startBtn = document.getElementById('startBtn');
+const restartBtn = document.getElementById('restartBtn');
+const studentName = document.getElementById('studentName');
+const qIndex = document.getElementById('qIndex');
+const progBar = document.getElementById('progBar');
+const qTitle = document.getElementById('qTitle');
+const qText = document.getElementById('qText');
+const interactive = document.getElementById('interactive');
+const feedback = document.getElementById('feedback');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const saveBtn = document.getElementById('saveBtn');
+const printBtn = document.getElementById('printBtn');
+const displayName = document.getElementById('displayName');
+const scoreNow = document.getElementById('scoreNow');
+const finalArea = document.getElementById('finalArea');
+
+// Start
+startBtn.addEventListener('click', ()=>{
+  const name = studentName.value.trim() || "නම නැත / Anonymous";
+  state.name = name;
+  displayName.textContent = name;
+  startBtn.style.display = 'none';
+  restartBtn.style.display = 'inline-block';
+  saveBtn.style.display = 'inline-block';
+  printBtn.style.display = 'inline-block';
+  nextBtn.style.display = 'inline-block';
+  prevBtn.style.display = 'inline-block';
+  studentName.disabled = true;
+  state.index = 0;
+  state.score = 0;
+  state.answers = [];
+  renderQuestion();
+});
+
+// Restart
+restartBtn.addEventListener('click', ()=>{
+  if(!confirm("ප්‍රශ්න නැවත ආරම්භ කරන්නද? All progress will be lost.")) return;
+  studentName.disabled = false;
+  startBtn.style.display = 'inline-block';
+  restartBtn.style.display = 'none';
+  saveBtn.style.display = 'none';
+  printBtn.style.display = 'none';
+  nextBtn.style.display = 'none';
+  prevBtn.style.display = 'none';
+  qTitle.textContent = "ආයුබෝවන් — ක්විස් ආරම්භ කරන්න";
+  qText.textContent = "මෙය සිංහල ප්‍රශ්න සහ සිංහල-English feedback සමග 45 ප්‍රශ්නකි.";
+  interactive.innerHTML = "";
+  feedback.textContent = "";
+  displayName.textContent = "—";
+  scoreNow.textContent = "0";
+  progBar.style.width = "0%";
+});
+
+// Prev / Next
+prevBtn.addEventListener('click', ()=> { if(state.index>0){ state.index--; renderQuestion(); }});
+nextBtn.addEventListener('click', ()=> {
+  if(state.index < total-1){ state.index++; renderQuestion(); }
+  else finishQuiz();
+});
+
+// Save / Print
+saveBtn.addEventListener('click', ()=>{
+  const payload = {name: state.name, score: state.score, total: total, answers: state.answers, timestamp:new Date().toISOString()};
+  const blob = new Blob([JSON.stringify(payload,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = `${state.name.replace(/\s+/g,'_')}_IS_results.json`; a.click(); URL.revokeObjectURL(url);
+});
+printBtn.addEventListener('click', ()=> window.print());
+
+function renderQuestion(){
+  const q = questions[state.index];
+  qIndex.textContent = `${state.index+1}`;
+  progBar.style.width = `${Math.round((state.index)/total*100)}%`;
+  qTitle.textContent = `Q${state.index+1} — ප්‍රශ්නය`;
+  qText.innerHTML = `<div style="font-weight:700;margin-bottom:8px">${q.prompt}</div>`;
+  interactive.innerHTML = ""; feedback.textContent = "";
+  const prev = state.answers.find(a=>a.qid===state.index);
+
+  if(q.type==="mcq"){ renderMCQ(q, prev); }
+  else if(q.type==="mselect"){ renderMultiSelect(q, prev); }
+  else if(q.type==="fill"){ renderFill(q, prev); }
+  else if(q.type==="tf"){ renderTF(q, prev); }
+  else if(q.type==="match"){ renderMatch(q, prev); }
+  else if(q.type==="order" || q.type==="rearrange"){ renderOrder(q, prev); }
+  else if(q.type==="dragdrop"){ renderDragDrop(q, prev); }
+  else { interactive.textContent = "Unsupported question type."; }
+
+  nextBtn.textContent = (state.index < total-1) ? "ඊළඟ ▶ / Next" : "නිම කරන්න / Finish";
+  prevBtn.style.display = (state.index>0) ? 'inline-block' : 'none';
+}
+
+/* Render functions (as before) */
+
+function renderMCQ(q, prev){
+  const div = document.createElement('div'); div.className='choices';
+  q.options.forEach((opt,i)=>{
+    const btn = document.createElement('div'); btn.className='choice'; btn.tabIndex=0;
+    btn.innerHTML = `<span style="font-weight:700">${String.fromCharCode(65+i)}. </span> ${opt}`;
+    btn.addEventListener('click', ()=> { handleMCQAnswer(q,i,btn); });
+    div.appendChild(btn);
+  });
+  interactive.appendChild(div);
+}
+
+function handleMCQAnswer(q,i,btnEl){
+  if(state.answers.find(a=>a.qid===state.index)) return;
+  const correct = (i===q.answer);
+  const points = correct ? 1 : 0;
+  state.score += points;
+  state.answers.push({qid:state.index,type:q.type,userAnswer:i,points});
+  scoreNow.textContent = state.score;
+  [...interactive.querySelectorAll('.choice')].forEach((el,idx)=>{
+    el.classList.remove('correct','incorrect');
+    if(idx===i) el.classList.add(correct ? 'correct':'incorrect');
+    if(idx===q.answer) el.classList.add('correct');
+  });
+  feedback.innerHTML = correct ? `<span style="color:var(--good)">නිවැරදි! / Correct (+1)</span>` : `<span style="color:var(--bad)">වැරදි! / Incorrect. නිවැරදි පිළිතුර: <strong>${q.options[q.answer]}</strong></span>`;
+}
+
+function renderMultiSelect(q, prev){
+  const div = document.createElement('div'); div.className='choices';
+  q.options.forEach((opt,i)=>{
+    const label = document.createElement('label'); label.className='choice';
+    const checkbox = document.createElement('input'); checkbox.type='checkbox'; checkbox.style.marginRight='8px';
+    label.appendChild(checkbox); label.appendChild(document.createTextNode(opt));
+    div.appendChild(label);
+  });
+  const submit = document.createElement('button'); submit.textContent='උත්තරය භාරදෙන්න / Submit'; submit.style.marginTop='10px';
+  submit.addEventListener('click', ()=>{
+    if(state.answers.find(a=>a.qid===state.index)) return;
+    const boxes = div.querySelectorAll('input[type=checkbox]');
+    const chosen = []; boxes.forEach((b,i)=>{ if(b.checked) chosen.push(i); });
+    const correctSet = new Set(q.answer);
+    let hits=0, wrong=0;
+    chosen.forEach(c=> correctSet.has(c) ? hits++ : wrong++);
+    const maxCorrect = correctSet.size;
+    let points = Math.max(0, (hits/maxCorrect) - (wrong/(q.options.length)));
+    state.score += points;
+    state.answers.push({qid:state.index,type:q.type,userAnswer:chosen,points});
+    scoreNow.textContent = state.score.toFixed(2);
+    boxes.forEach((b,i)=>{ if(correctSet.has(i)){ b.parentElement.classList.add('correct'); } else if(b.checked){ b.parentElement.classList.add('incorrect'); }});
+    feedback.innerHTML = `ලකුණු: ${points.toFixed(2)}. නිවැරදි: ${q.answer.map(i=>q.options[i]).join(', ')}`;
+  });
+  interactive.appendChild(div); interactive.appendChild(submit);
+}
+
+function renderFill(q, prev){
+  const inp = document.createElement('input'); inp.type='text'; inp.style.padding='10px'; inp.style.width='70%';
+  inp.placeholder="ඔබේ පිළිතුර මෙහි ටයිප් කරන්න...";
+  const submit = document.createElement('button'); submit.textContent='උත්තරය භාරදෙන්න / Submit'; submit.style.marginLeft='8px';
+  submit.addEventListener('click', ()=>{
+    if(state.answers.find(a=>a.qid===state.index)) return;
+    const val = inp.value.trim().toLowerCase();
+    const correct = val === String(q.answer).toLowerCase();
+    const points = correct ? 1 : 0;
+    state.score += points;
+    state.answers.push({qid:state.index,type:q.type,userAnswer:val,points});
+    scoreNow.textContent = state.score;
+    feedback.innerHTML = correct ? `<span style="color:var(--good)">නිවැරදි! / Correct (+1)</span>` : `<span style="color:var(--bad)">වැරදි! / Incorrect. නිවැරදි: <strong>${q.answer}</strong></span>`;
+    inp.disabled = true; submit.disabled = true;
+  });
+  interactive.appendChild(inp); interactive.appendChild(submit);
+}
+
+function renderTF(q, prev){
+  const div = document.createElement('div'); div.className='choices';
+  ["හරි (True)","වැරදි (False)"].forEach((opt,i)=>{
+    const btn = document.createElement('div'); btn.className='choice'; btn.textContent = opt;
+    btn.addEventListener('click', ()=> {
+      if(state.answers.find(a=>a.qid===state.index)) return;
+      const chosen = (i===0);
+      const correct = (chosen === q.answer);
+      const points = correct ? 1 : 0;
+      state.score += points;
+      state.answers.push({qid:state.index,type:q.type,userAnswer:chosen,points});
+      scoreNow.textContent = state.score;
+      btn.classList.add(correct ? 'correct':'incorrect');
+      feedback.innerHTML = correct ? `<span style="color:var(--good)">නිවැරදි! / Correct (+1)</span>` : `<span style="color:var(--bad)">වැරදි! / Incorrect</span>`;
+    });
+    div.appendChild(btn);
+  });
+  interactive.appendChild(div);
+}
+
+function renderMatch(q, prev){
+  const container = document.createElement('div'); container.className='match-grid';
+  const leftBox = document.createElement('div'); leftBox.className='match-list'; leftBox.innerHTML="<strong>පද/කාර්ය</strong>";
+  const rightBox = document.createElement('div'); rightBox.className='match-targets'; rightBox.innerHTML="<strong>නිර්වචන</strong>";
+  const left = q.left.slice(); const right = q.right.slice();
+  const rightShuffled = right.map((v,i)=>({v,i})).sort(()=>Math.random()-0.5);
+  left.forEach((t,i)=>{ const d=document.createElement('div'); d.className='match-item'; d.textContent=t; d.dataset.left=i; leftBox.appendChild(d); });
+  rightShuffled.forEach(r=>{ const d=document.createElement('div'); d.className='match-item'; d.textContent=r.v; d.dataset.right=r.i; rightBox.appendChild(d); });
+  let selLeft = null;
+  leftBox.addEventListener('click',(e)=>{ if(e.target.classList.contains('match-item')){ [...leftBox.querySelectorAll('.match-item')].forEach(x=>x.style.outline=''); e.target.style.outline='3px solid rgba(108,92,231,0.18)'; selLeft = parseInt(e.target.dataset.left); }});
+  rightBox.addEventListener('click',(e)=>{ if(e.target.classList.contains('match-item') && selLeft !== null){ e.target.dataset.pair = selLeft; e.target.innerHTML = `${e.target.textContent} <small style="color:#666">→ ${left[selLeft]}</small>`; selLeft = null; [...leftBox.querySelectorAll('.match-item')].forEach(x=>x.style.outline=''); }});
+  const submit = document.createElement('button'); submit.textContent='උත්තරය භාරදෙන්න / Submit'; submit.style.marginTop='8px';
+  submit.addEventListener('click', ()=>{
+    if(state.answers.find(a=>a.qid===state.index)) return;
+    const assigned = Array(q.left.length).fill(null);
+    [...rightBox.querySelectorAll('.match-item')].forEach(it=>{ if(it.dataset.pair!==undefined) assigned[it.dataset.pair] = parseInt(it.dataset.right); });
+    let points=0;
+    for(let i=0;i<assigned.length;i++){ if(assigned[i]!==null && assigned[i]===q.matchAnswer[i]) points++; }
+    state.score += points; state.answers.push({qid:state.index,type:q.type,userAnswer:assigned,points});
+    scoreNow.textContent = state.score;
+    feedback.innerHTML = `නිවැරදි: ${points} / ${q.left.length}`;
+    [...rightBox.querySelectorAll('.match-item')].forEach(it=>{ const leftIdx = it.dataset.pair; if(leftIdx!==undefined){ const rightIdx = parseInt(it.dataset.right); if(q.matchAnswer[leftIdx]===rightIdx) it.classList.add('correct'); else it.classList.add('incorrect'); }});
+  });
+  container.appendChild(leftBox); container.appendChild(rightBox); interactive.appendChild(container); interactive.appendChild(submit);
+}
+
+function renderOrder(q, prev){
+  const list = document.createElement('ul'); list.className='order-list';
+  const items = q.items.map((t,i)=>({t,i})).sort(()=>Math.random()-0.5);
+  items.forEach(it=>{ const li=document.createElement('li'); li.className='order-item'; li.draggable=true; li.dataset.origIndex = it.i; li.textContent = it.t; list.appendChild(li); });
+  let dragEl = null;
+  list.addEventListener('dragstart', e=>{ dragEl = e.target; e.dataTransfer.effectAllowed='move'; });
+  list.addEventListener('dragover', e=> e.preventDefault());
+  list.addEventListener('drop', e=>{ e.preventDefault(); if(e.target.classList.contains('order-item') && dragEl && dragEl!==e.target){ const items=[...list.children]; const from = items.indexOf(dragEl), to = items.indexOf(e.target); if(from<to) e.target.after(dragEl); else e.target.before(dragEl); }});
+  const submit = document.createElement('button'); submit.textContent='උත්තරය භාරදෙන්න / Submit'; submit.style.marginTop='8px';
+  submit.addEventListener('click', ()=>{
+    if(state.answers.find(a=>a.qid===state.index)) return;
+    const seq = [...list.children].map(li=>parseInt(li.dataset.origIndex));
+    const correctOrder = q.orderAnswer;
+    let correctCount=0;
+    for(let i=0;i<correctOrder.length;i++){ if(seq[i]===correctOrder[i]) correctCount++; }
+    const pts = +(correctCount/ (correctOrder.length)).toFixed(2);
+    state.score += pts; state.answers.push({qid:state.index,type:q.type,userAnswer:seq,points:pts});
+    scoreNow.textContent = state.score.toFixed(2);
+    feedback.innerHTML = `ලකුණු: ${pts} (ස්ථාන ${correctCount} / ${correctOrder.length} නිවැරදියි)`;
+    [...list.children].forEach((li,i)=>{ if(parseInt(li.dataset.origIndex)===correctOrder[i]) li.classList.add('correct'); else li.classList.add('incorrect'); });
+  });
+  interactive.appendChild(list); interactive.appendChild(submit);
+}
+
+function renderDragDrop(q, prev){
+  const cols = document.createElement('div'); cols.style.display='flex'; cols.style.gap='12px';
+  const colEls = [];
+  q.categories.forEach((c,idx)=>{ const box=document.createElement('div'); box.style.flex='1'; const title=document.createElement('div'); title.textContent=c; title.style.fontWeight='700'; title.style.marginBottom='6px'; const slot=document.createElement('div'); slot.className='dnd-slot'; slot.dataset.cat = idx; slot.addEventListener('dragover', e=> e.preventDefault()); slot.addEventListener('drop', e=>{ e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); const item = document.getElementById(id); if(item) slot.appendChild(item); }); box.appendChild(title); box.appendChild(slot); cols.appendChild(box); colEls.push(slot); });
+  const itemsArea = document.createElement('div'); itemsArea.style.marginTop='8px';
+  q.ddItems.forEach((it,ii)=>{ const d=document.createElement('div'); d.className='match-item'; d.id = `dd-${state.index}-${ii}`; d.draggable=true; d.textContent = it.text; d.addEventListener('dragstart', e=> e.dataTransfer.setData('text/plain', d.id)); itemsArea.appendChild(d); });
+  const submit = document.createElement('button'); submit.textContent='උත්තරය භාරදෙන්න / Submit'; submit.style.marginTop='8px';
+  submit.addEventListener('click', ()=>{
+    if(state.answers.find(a=>a.qid===state.index)) return;
+    let correct=0;
+    q.ddItems.forEach((it,ii)=>{ const node=document.getElementById(`dd-${state.index}-${ii}`); if(node && node.parentElement && node.parentElement.dataset.cat!=='undefined'){ const cat=parseInt(node.parentElement.dataset.cat); if(cat===it.cat) correct++; }});
+    const pts = correct / q.ddItems.length;
+    state.score += pts; state.answers.push({qid:state.index,type:q.type,userAnswer:null,points:pts});
+    scoreNow.textContent = state.score.toFixed(2);
+    feedback.innerHTML = `නිවැරදි: ${correct} / ${q.ddItems.length}. ලකුණු: ${pts.toFixed(2)}.`;
+    q.ddItems.forEach((it,ii)=>{ const node=document.getElementById(`dd-${state.index}-${ii}`); if(node && node.parentElement){ const cat=parseInt(node.parentElement.dataset.cat); if(cat===it.cat) node.classList.add('correct'); else node.classList.add('incorrect'); }});
+  });
+  interactive.appendChild(cols); interactive.appendChild(itemsArea); interactive.appendChild(submit);
+}
+
+function finishQuiz(){
+  const rawScore = state.score;
+  const pct = Math.round((rawScore/total)*100);
+  qIndex.textContent = total;
+  progBar.style.width = "100%";
+  interactive.innerHTML = ""; qTitle.textContent = "අවසානය / Results";
+  qText.innerHTML = `<div style="font-weight:800;color:var(--accent)">නම: ${state.name} — ලකුණු: ${rawScore.toFixed(2)} / ${total} (${pct}%)</div>`;
+  const summary = document.createElement('div'); summary.style.marginTop='12px';
+  state.answers.sort((a,b)=>a.qid-b.qid).forEach(a=>{ const q=questions[a.qid]; const qdiv=document.createElement('div'); qdiv.style.padding='8px'; qdiv.style.borderBottom='1px dashed #eee'; const prompt=document.createElement('div'); prompt.innerHTML = `<strong>Q${a.qid+1}:</strong> ${q.prompt}`; qdiv.appendChild(prompt); const ansLine=document.createElement('div'); ansLine.className='small'; if(a.type==='mcq') ansLine.innerHTML = `ඔබේ පිළිතුර: ${q.options[a.userAnswer] || '—'} — ලකුණු: ${a.points}`; else if(a.type==='mselect') ansLine.innerHTML = `ඔබේ තේරීම්: ${(a.userAnswer||[]).map(i=>q.options[i]).join(', ')} — ලකුණු: ${a.points}`; else if(a.type==='fill') ansLine.innerHTML = `ඔබේ පිළිතුර: ${a.userAnswer} — ලකුණු: ${a.points} — නිවැරදි: ${q.answer}`; else ansLine.innerHTML = `ලකුණු: ${a.points}`; qdiv.appendChild(ansLine); summary.appendChild(qdiv); });
+  interactive.appendChild(summary);
+  nextBtn.style.display = 'none'; prevBtn.style.display = 'none';
+}
+
+qIndex.textContent = "0";
+progBar.style.width = "0%";
+studentName.addEventListener('keydown',(e)=>{ if(e.key==='Enter') startBtn.click(); });
+
+</script>
+</body>
+</html>
